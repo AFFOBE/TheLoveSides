@@ -276,6 +276,17 @@ export async function listProducts(req: Request, res: Response, next: NextFuncti
       }
     }
 
+    // Explicit product list (used by CMS "Product Collection" pages).
+    // Applied with $and so it narrows, rather than replaces, any _id filter above.
+    if (typeof req.query.ids === 'string' && req.query.ids.trim()) {
+      const ids = req.query.ids
+        .split(',')
+        .map((id) => id.trim())
+        .filter((id) => mongoose.Types.ObjectId.isValid(id))
+        .map((id) => new mongoose.Types.ObjectId(id));
+      query.$and = [...(query.$and || []), { _id: { $in: ids } }];
+    }
+
     let sortOptions: any = { createdAt: -1 };
     if (sort === 'price_asc') sortOptions = { 'variants.0.price': 1 }; // Requires aggregation for perfect sorting
     if (sort === 'price_desc') sortOptions = { 'variants.0.price': -1 };

@@ -78,7 +78,9 @@ export async function updateCmsPage(req: Request, res: Response, next: NextFunct
     if (page.status === 'published' && !wasPublished) page.publishedAt = new Date();
     
     // Auto-save history if content changed
-    if (page.isModified('content') || page.isModified('title')) {
+    // Product Collection pages may have no text content, and a revision
+    // requires content, so skip the snapshot rather than failing the save.
+    if (page.content && (page.isModified('content') || page.isModified('title'))) {
       await CmsRevision.create({
         pageId: page._id,
         content: page.content,
