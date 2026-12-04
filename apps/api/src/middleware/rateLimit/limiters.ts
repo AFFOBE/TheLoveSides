@@ -22,7 +22,13 @@ function getLimiter(name: string, config: { POINTS: number; DURATION: number; BL
     if ((redisClient as any).isMock) {
       limiters[name] = new RateLimiterMemory(opts);
     } else {
-      limiters[name] = new RateLimiterRedis({ ...opts, storeClient: redisClient });
+      limiters[name] = new RateLimiterRedis({
+        ...opts,
+        storeClient: redisClient,
+        // If Redis is unavailable, fall back to per-process memory limiting
+        // instead of failing the request with a 500.
+        insuranceLimiter: new RateLimiterMemory(opts),
+      });
     }
   }
   return limiters[name];
