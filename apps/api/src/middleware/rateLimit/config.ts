@@ -17,14 +17,14 @@ export const RateLimitConfig = {
     BLOCK_DURATION: 60 * 60, // block for 1 hour
   },
   ADMIN_LOGIN_IP: {
-    POINTS: 10,
-    DURATION: 60 * 15, // 15 mins
-    BLOCK_DURATION: 60 * 30, // 30 mins block
+    POINTS: 30, // 30 attempts per IP
+    DURATION: 60 * 15, // per 15 mins
+    BLOCK_DURATION: 60 * 5, // 5 min block
   },
   ADMIN_LOGIN_ACCOUNT: {
-    POINTS: 5, // max 5 attempts per account
-    DURATION: 60 * 15,
-    BLOCK_DURATION: 60 * 15,
+    POINTS: 15, // 15 attempts per account
+    DURATION: 60 * 15, // per 15 mins
+    BLOCK_DURATION: 60 * 5, // 5 min block
   },
   CUSTOMER_REFRESH: {
     POINTS: 20,

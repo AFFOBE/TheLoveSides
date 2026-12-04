@@ -134,7 +134,7 @@ export async function passwordResetLimiter(req: Request, _res: Response, next: N
   }
 }
 
-export async function adminLoginLimiter(req: Request, _res: Response, next: NextFunction) {
+export async function adminLoginLimiter(req: Request, res: Response, next: NextFunction) {
   try {
     const ip = getClientIp(req);
     const email = normalizeEmail(req.body?.email);
@@ -146,7 +146,15 @@ export async function adminLoginLimiter(req: Request, _res: Response, next: Next
       ipLimiter.consume(ip),
       email !== 'unknown' ? accountLimiter.consume(email) : Promise.resolve()
     ]);
-    
+
+    // A successful login clears the counters, so only failed attempts add up.
+    res.on('finish', () => {
+      if (res.statusCode < 400) {
+        ipLimiter.delete(ip).catch(() => {});
+        if (email !== 'unknown') accountLimiter.delete(email).catch(() => {});
+      }
+    });
+
     next();
   } catch (rejRes) {
     if (rejRes instanceof Error) return next(rejRes);
