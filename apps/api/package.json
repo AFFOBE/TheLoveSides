@@ -11,7 +11,8 @@
     "lint": "oxlint src/",
     "seed": "tsx scripts/seed.ts",
     "seed:store": "tsx scripts/seed-store.ts",
-    "create-admin": "tsx scripts/create-admin.ts"
+    "create-admin": "tsx scripts/create-admin.ts",
+    "reset-admin-password": "tsx scripts/reset-admin-password.ts"
   },
   "dependencies": {
     "argon2": "^0.41.1",
