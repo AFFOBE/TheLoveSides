@@ -12,7 +12,7 @@ export function useColors() {
       try {
         setLoading(true);
         const { data } = await api.get('/catalog/products/colors');
-        if (active) setColors(data);
+        if (active) setColors(Array.isArray(data) ? data : []);
       } catch (e) {
         if (active) setError(e);
       } finally {

@@ -6,14 +6,24 @@ import RevealOnScroll from '../components/ui/RevealOnScroll';
 import Button from '../components/ui/Button';
 import { useProducts } from '../hooks/useProducts';
 import { api } from '../lib/api';
+import {
+  useShopFilters,
+  useFilterOptions,
+  FilterSidebar,
+  FilterToolbar,
+} from '../components/shop/ProductFilters';
 
 export default function CategoryPage({ type }) {
   const { categorySlug } = useParams();
   const [visibleCount, setVisibleCount] = useState(12);
-  const [selectedSort, setSelectedSort] = useState('newest');
   const [category, setCategory] = useState(null);
   const [subCategories, setSubCategories] = useState([]);
   const [loadingCategory, setLoadingCategory] = useState(false);
+
+  // On a category page the category itself is fixed, so it's not a filter.
+  const hiddenFilters = categorySlug ? ['category'] : [];
+  const filters = useShopFilters(hiddenFilters);
+  const options = useFilterOptions();
 
   // Fetch Category Details and its SubCategories
   useEffect(() => {
@@ -47,30 +57,26 @@ export default function CategoryPage({ type }) {
     }
   }, [categorySlug]);
 
-  // Determine query based on route
-  const query = {};
+  // Determine query based on route + active filters
+  const query = { ...filters.query, limit: 500 };
   if (type === 'arrivals') query.newArrival = 'true';
   if (type === 'bestsellers') query.bestseller = 'true';
-  if (selectedSort && selectedSort !== 'newest') query.sort = selectedSort;
-  
+
   // If it's a category page, only fetch products once we have the category ID
   if (categorySlug && category) query.category = category._id;
 
   // Don't fetch products if we are on a category page but haven't loaded the category yet
   const shouldFetchProducts = !categorySlug || (categorySlug && category);
-  
-  // Custom hook that reacts to query changes
-  // If shouldFetchProducts is false, we can skip fetching or just pass a dummy query that returns empty. 
-  // For simplicity, we'll let it fetch, but if category is null, it won't have the filter.
-  // Actually, useProducts might fetch all products if query is empty. We'll handle it.
+
   const { products, loading: loadingProducts } = useProducts(shouldFetchProducts ? query : { _skip: true });
 
   const loading = loadingCategory || loadingProducts;
 
-  // Reset visible count when category changes or sort changes
+  // Reset visible count when the page or any filter/sort changes
+  const queryKey = JSON.stringify(query);
   useEffect(() => {
     setVisibleCount(12);
-  }, [categorySlug, type, selectedSort]);
+  }, [categorySlug, type, queryKey]);
 
   // Frontend filter for static types
   const filteredProducts = products.filter(product => {
@@ -153,26 +159,23 @@ export default function CategoryPage({ type }) {
           </div>
         )}
 
-        {/* Sort & Filter Bar */}
-        <div className="flex justify-between items-center py-4 border-y border-charcoal/10 mb-8 md:mb-12">
-          <span className="text-xs md:text-sm text-charcoal font-medium font-sans">
-            Showing {visibleProducts.length} of {filteredProducts.length} products
-          </span>
-          <div className="flex items-center gap-2">
-            <label htmlFor="sort" className="text-xs md:text-sm text-charcoal/60 hidden sm:block font-sans">Sort by:</label>
-            <select 
-              id="sort" 
-              value={selectedSort}
-              onChange={(e) => setSelectedSort(e.target.value)}
-              className="bg-transparent border border-charcoal/20 rounded px-2 py-1 text-xs md:text-sm text-charcoal focus:outline-none focus:border-pink-primary cursor-pointer font-sans"
-            >
-              <option value="newest">Newest</option>
-              <option value="price_asc">Price: Low to High</option>
-              <option value="price_desc">Price: High to Low</option>
-              <option value="bestseller_auto">Best Sellers</option>
-            </select>
-          </div>
-        </div>
+        <div className="flex flex-col lg:flex-row gap-8 lg:gap-12">
+          <FilterSidebar
+            filters={filters}
+            options={options}
+            hidden={hiddenFilters}
+            scopeCategoryId={category?._id || null}
+          />
+
+          <div className="flex-1 min-w-0">
+            <FilterToolbar
+              filters={filters}
+              options={options}
+              hidden={hiddenFilters}
+              scopeCategoryId={category?._id || null}
+              productCount={filteredProducts.length}
+              visibleCount={visibleProducts.length}
+            />
 
         {/* Product Grid or Empty State */}
         {loading ? (
@@ -181,7 +184,7 @@ export default function CategoryPage({ type }) {
           </div>
         ) : filteredProducts.length > 0 ? (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
               {visibleProducts.map((product, idx) => (
                 <RevealOnScroll key={product.id} delay={(idx % 12) * 0.05} className="h-full">
                   <ProductCard product={product} layout="vertical" />
@@ -200,14 +203,27 @@ export default function CategoryPage({ type }) {
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <h2 className="font-serif text-2xl md:text-3xl text-charcoal mb-4">No products found</h2>
-            <p className="text-charcoal/60 mb-8 max-w-md font-sans">
-              We couldn't find any products in this collection right now. Check back later or explore our other categories.
-            </p>
-            <Link to="/">
-              <Button variant="primary">Back to Home</Button>
-            </Link>
+            {filters.activeCount > 0 ? (
+              <>
+                <p className="text-charcoal/60 mb-8 max-w-md font-sans">
+                  We couldn't find any products matching your selected filters. Try clearing some filters.
+                </p>
+                <Button variant="outline" onClick={filters.clearAll}>Clear All Filters</Button>
+              </>
+            ) : (
+              <>
+                <p className="text-charcoal/60 mb-8 max-w-md font-sans">
+                  We couldn't find any products in this collection right now. Check back later or explore our other categories.
+                </p>
+                <Link to="/">
+                  <Button variant="primary">Back to Home</Button>
+                </Link>
+              </>
+            )}
           </div>
         )}
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -6,11 +6,21 @@ import RevealOnScroll from '../components/ui/RevealOnScroll';
 import Button from '../components/ui/Button';
 import { useProducts } from '../hooks/useProducts';
 import { api } from '../lib/api';
+import {
+  useShopFilters,
+  useFilterOptions,
+  FilterSidebar,
+  FilterToolbar,
+} from '../components/shop/ProductFilters';
+
+// The subcategory (and so its category) is fixed by the page.
+const HIDDEN_FILTERS = ['category', 'subcategory'];
 
 export default function SubCategoryPage() {
   const { subCategorySlug } = useParams();
   const [visibleCount, setVisibleCount] = useState(12);
-  const [selectedSort, setSelectedSort] = useState('newest');
+  const filters = useShopFilters(HIDDEN_FILTERS);
+  const options = useFilterOptions();
   const [subCategory, setSubCategory] = useState(null);
   const [loadingInfo, setLoadingInfo] = useState(false);
 
@@ -36,19 +46,19 @@ export default function SubCategoryPage() {
     }
   }, [subCategorySlug]);
 
-  const query = {};
+  const query = { ...filters.query, limit: 500 };
   if (subCategorySlug && subCategory) query.subcategory = subCategory._id;
-  if (selectedSort && selectedSort !== 'newest') query.sort = selectedSort;
 
   const shouldFetchProducts = subCategorySlug && subCategory;
   const { products, loading: loadingProducts } = useProducts(shouldFetchProducts ? query : { _skip: true });
 
   const loading = loadingInfo || loadingProducts;
 
-  // Reset visible count when route or sort changes
+  // Reset visible count when route or any filter/sort changes
+  const queryKey = JSON.stringify(query);
   useEffect(() => {
     setVisibleCount(12);
-  }, [subCategorySlug, selectedSort]);
+  }, [subCategorySlug, queryKey]);
 
   let pageTitle = subCategory ? subCategory.name : subCategorySlug?.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 
@@ -76,26 +86,17 @@ export default function SubCategoryPage() {
           )}
         </div>
 
-        {/* Sort & Filter Bar */}
-        <div className="flex justify-between items-center py-4 border-y border-charcoal/10 mb-8 md:mb-12">
-          <span className="text-xs md:text-sm text-charcoal font-medium font-sans">
-            Showing {visibleProducts.length} of {products.length} products
-          </span>
-          <div className="flex items-center gap-2">
-            <label htmlFor="sort" className="text-xs md:text-sm text-charcoal/60 hidden sm:block font-sans">Sort by:</label>
-            <select 
-              id="sort" 
-              value={selectedSort}
-              onChange={(e) => setSelectedSort(e.target.value)}
-              className="bg-transparent border border-charcoal/20 rounded px-2 py-1 text-xs md:text-sm text-charcoal focus:outline-none focus:border-pink-primary cursor-pointer font-sans"
-            >
-              <option value="newest">Newest</option>
-              <option value="price_asc">Price: Low to High</option>
-              <option value="price_desc">Price: High to Low</option>
-              <option value="bestseller_auto">Best Sellers</option>
-            </select>
-          </div>
-        </div>
+        <div className="flex flex-col lg:flex-row gap-8 lg:gap-12">
+          <FilterSidebar filters={filters} options={options} hidden={HIDDEN_FILTERS} />
+
+          <div className="flex-1 min-w-0">
+            <FilterToolbar
+              filters={filters}
+              options={options}
+              hidden={HIDDEN_FILTERS}
+              productCount={products.length}
+              visibleCount={visibleProducts.length}
+            />
 
         {/* Product Grid or Empty State */}
         {loading ? (
@@ -104,7 +105,7 @@ export default function SubCategoryPage() {
           </div>
         ) : products.length > 0 ? (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
               {visibleProducts.map((product, idx) => (
                 <RevealOnScroll key={product.id} delay={(idx % 12) * 0.05} className="h-full">
                   <ProductCard product={product} layout="vertical" />
@@ -123,14 +124,27 @@ export default function SubCategoryPage() {
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <h2 className="font-serif text-2xl md:text-3xl text-charcoal mb-4">No products found</h2>
-            <p className="text-charcoal/60 mb-8 max-w-md font-sans">
-              We couldn't find any products in this sub-category right now. Check back later or explore our other collections.
-            </p>
-            <Link to="/">
-              <Button variant="primary">Back to Home</Button>
-            </Link>
+            {filters.activeCount > 0 ? (
+              <>
+                <p className="text-charcoal/60 mb-8 max-w-md font-sans">
+                  We couldn't find any products matching your selected filters. Try clearing some filters.
+                </p>
+                <Button variant="outline" onClick={filters.clearAll}>Clear All Filters</Button>
+              </>
+            ) : (
+              <>
+                <p className="text-charcoal/60 mb-8 max-w-md font-sans">
+                  We couldn't find any products in this sub-category right now. Check back later or explore our other collections.
+                </p>
+                <Link to="/">
+                  <Button variant="primary">Back to Home</Button>
+                </Link>
+              </>
+            )}
           </div>
         )}
+          </div>
+        </div>
       </div>
     </div>
   );
